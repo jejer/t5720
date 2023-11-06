@@ -1,8 +1,5 @@
 ## Intro
-Back in the days I was lucky enough to buy one of these together with expansion bay. Plugged it a few times, tinkered with SNES emulation, tried with nVidia Quadro NVS 280, expanded memory to 1GB did some other stuff and put it in the closet for years. Recently I've given it a second chance by fitting 2.5" HDD inside and SoundBlaster PCI card. It's nice Windows 98SE / XP box. The only drawback is BIOS. For some reason HP severly limited available options.
-
-## Challenge
-Enable options responsible for `VGA Share Memory Size` and `IRQ Resources` at least, anything useful at most.
+I'll describe the process of rebuilding custom Phoenix AwardBIOS v6.00PG below.
 
 ## Tools of trade
 - AWDFLASH v8.83 (DOS)
@@ -47,7 +44,7 @@ Update ID  CPUID  |  Update ID  CPUID  |  Update ID  CPUID  |  Update ID  CPUID
  Main BIOS module aka `240hv112.BIN` is located at `0x20000`. It's compressed [LHA](https://github.com/jca02266/lha/blob/master/header.doc.md) archive followed by other modules that are easily spotted (try searching for `-lh5-` and `-lh0-` tags). Non relocateable parts are at `0x6D000` - this is something related to decompression, on board VGA ROM and fonts. There's a boot block at `0x7E000`.
 
 ## Tinkering
-Main BIOS module can be easily extracted with 7-Zip while opening BIOS file as archive. As for modules, use CBROM for Windows to extract (literally!) all except `rom32.bin`. This one should be extracted with DOS version to get vaild file. Here's batch file:
+Main BIOS module can be easily extracted with 7-Zip while opening BIOS file as archive. As for modules, use CBROM for Windows to extract all except `rom32.bin`. This one should be extracted with DOS version to get vaild file. Here's batch file:
 ```
 @ECHO OFF
 SET file=240HV112.BIN
@@ -78,7 +75,7 @@ CBROM.EXE %file% /ACPI Release
 CBROM.EXE %file% /XGROUP Release
 CBROM.EXE %file% /D
 ```
-Such file will serve as a base for further modifications. After applying changes to main module it needs to be compressed with LHA v2.55 for DOS, which creates 1:1 archive. [Header fields](https://github.com/jca02266/lha/blob/master/header.doc.md) responsible for `time` and `date` are used as `segment:offset` pair so they need to be restored. For sake of completeness you might also want to restore OS ID field and then recalculate header checksum to end up with valid archive. Such file can be inserted back at `0x20000`. Make sure ther're no leftovers of previous version. Then we reconstruct BIOS image:
+Such file will serve as a base for further modifications. After applying changes to main module (`240hv112.BIN`) it needs to be compressed with LHA v2.55 for DOS, which creates 1:1 archive. [Header fields](https://github.com/jca02266/lha/blob/master/header.doc.md) responsible for `time` and `date` are used as `segment:offset` pair so they need to be restored. For sake of completeness you might also want to restore OS ID field and then recalculate header checksum to end up with valid archive (look for lhapatcher.c somewhere in this repository). Such file can be inserted back at `0x20000`. Make sure there're no leftovers of previous version if updated file somehow is smaller. Then we reconstruct BIOS image:
 ```
 @ECHO OFF
 SET file=240HV112.BIN
@@ -93,9 +90,62 @@ CBROM.EXE %file% /OEM0 int15_32.bin
 CBROM.EXE %file% /NoCompress rom32.bin
 CBROM.EXE %file% /D
 ```
-Output should be valid and accepted by `AWDFLASH`. While flashing I used original parameters `awdflash.exe 240HV112.bin /py /sn /cp /sb` that prevent overwriting boot block - some sort of security measure I guess.
+Output should be valid and accepted by `AWDFLASH`. While flashing I used original parameters `awdflash.exe 240HV112.bin /py /sn /cp /sb` that prevents overwriting boot block - some sort of security measure I guess.
 
 ## Findings
-- `_EN_CODE.BIN` contains all the options and descriptions visible in BIOS menu and more. There're some control codes like moving cursor, jumping to other string, etc. but nothing to enable / disable menu entries. The most important thing is its structure. There's main array of pointers to sub arrays that contain pointers to mentioned strings. To refer to a string you need two, byte sized, indexes that are stored as a word.
+- `_EN_CODE.BIN` contains all the options and descriptions visible in BIOS menu and more. There're some control codes like moving cursor, jumping to other string, etc. but nothing to enable / disable menu entries. The most important thing is its structure. There's main array of pointers to sub arrays that contain pointers to menu strings. To refer to a string you need two, byte sized indexes that are stored as a word.
 
-- `240hv112.BIN` unsurprisingly contains a lot of interesting stuff.
+- `awardext.rom` has the procedure that buids the menu. It's located at `0x4850`.
+```
+seg000:4850 sub_4850        proc near
+seg000:4850                 push    ds
+seg000:4851                 push    es
+seg000:4852                 pushad
+seg000:4854                 mov     ax, [bp+190h]
+seg000:4858                 mov     ds, ax
+seg000:485A                 mov     es, ax
+seg000:485C                 xor     di, di
+seg000:485E                 xor     ax, ax
+seg000:4860                 cld
+seg000:4861                 mov     cx, 8000h       ; zerofill whole segment
+seg000:4864                 rep     stosw
+seg000:4866                 call    sub_4930        ; copy $Spe?? arrays related to menu
+seg000:4869                 mov     dl, 1
+seg000:486B                 mov     di, 240h
+seg000:486E
+seg000:486E loc_486E:
+seg000:486E                 cmp     dl, 20h
+seg000:4871                 ja      short loc_48D0  ; jump if dl > 32
+seg000:4873                 mov     si, 2213h       ; array of pointers
+seg000:4873                                         ; F000:2213 in 240hv112.bin
+seg000:4876                 push    di
+(...)
+```
+
+- `240hv112.BIN` unsurprisingly contains a lot of interesting stuff but most important are bios menu structures which refer to strings from `_EN_CODE.BIN`. While there's plenty of them, the most important array is located at `0x12213`:
+```
+seg001:2213 off_F2213       dw offset word_F0309    ; Advanced BIOS Features
+seg001:2215                 dw offset aPressEnter_0 ; "Press Enter"
+seg001:2217                 dw 0
+seg001:2219                 dw offset word_F2968    ; 'Date (mm:dd:yy)'
+seg001:221B                 dw offset asc_F2C6F     ; "Enabled "
+seg001:221D                 dw 0
+seg001:221F                 dw offset unk_F0F08     ; DRAM Clock/Timing Control
+seg001:2221                 dw offset loc_F12D7
+seg001:2223                 dw 0
+seg001:2225                 dw offset unk_F1442     ; 'ACPI function'
+seg001:2227                 dw offset aDisable      ; "Disable    "
+seg001:2229                 dw 0
+seg001:222B                 dw offset unk_F183C     ; 'Reset Configuration Data'
+seg001:222D                 dw offset off_F1981
+seg001:222F                 dw 0
+seg001:2231                 dw offset unk_F19F9     ; 'SIS OnChip IDE Device'
+seg001:2233                 dw offset unk_F1CB5
+seg001:2235                 dw 0
+seg001:2237                 dw offset word_F1D72    ; 'System Information'
+seg001:2239                 dw offset loc_F1FCA
+seg001:223B                 dw 0
+(...)
+```
+
+I'll describe how everything is connected in [MENU](MENU.md) document.
