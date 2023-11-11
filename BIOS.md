@@ -1,13 +1,12 @@
 ## Intro
-I'll describe the process of rebuilding custom Phoenix AwardBIOS v6.00PG below.
+I'll describe the process of rebuilding custom `Phoenix AwardBIOS v6.00PG` below.
 
 ## Tools of trade
 - AWDFLASH v8.83 (DOS)
-- BIOS Patcher v4.23 (DOS)
+- BIOS Patcher v4.23 (DOS) - this is optional, provides text dump of _EN_CODE.BIN if you're too lazy to disassemble it
 - CBROM V2.07 (DOS)
 - LHA v2.55 (DOS)
 - CBROM v1.98 (Windows)
-- Award BIOS Editor (Windows)
 - Hex Editor
 - C/C++ environment
 
@@ -75,7 +74,7 @@ CBROM.EXE %file% /ACPI Release
 CBROM.EXE %file% /XGROUP Release
 CBROM.EXE %file% /D
 ```
-Such file will serve as a base for further modifications. After applying changes to main module (`240hv112.BIN`) it needs to be compressed with LHA v2.55 for DOS, which creates 1:1 archive. [Header fields](https://github.com/jca02266/lha/blob/master/header.doc.md) responsible for `time` and `date` are used as `segment:offset` pair so they need to be restored. For sake of completeness you might also want to restore OS ID field and then recalculate header checksum to end up with valid archive (look for lhapatcher.c somewhere in this repository). Such file can be inserted back at `0x20000`. Make sure there're no leftovers of previous version if updated file somehow is smaller. Then we reconstruct BIOS image:
+Such file will serve as a base for further modifications. After applying changes to main module (`240hv112.BIN`) it needs to be compressed with LHA v2.55 for DOS, which creates 1:1 archive. [Header fields](https://github.com/jca02266/lha/blob/master/header.doc.md) responsible for `time` and `date` are used as `segment:offset` pair so they need to be restored. For sake of completeness you might also want to restore OS ID field and then recalculate header checksum to end up with valid archive (look for [lhapatcher.c](tools/lhapatcher.c) somewhere in this repository). Such file can be inserted back at `0x20000` overwriting previous content. Make sure there're no leftovers of previous version if updated file somehow is smaller. Then we reconstruct BIOS image:
 ```
 @ECHO OFF
 SET file=240HV112.BIN
@@ -90,10 +89,10 @@ CBROM.EXE %file% /OEM0 int15_32.bin
 CBROM.EXE %file% /NoCompress rom32.bin
 CBROM.EXE %file% /D
 ```
-Output should be valid and accepted by `AWDFLASH`. While flashing I used original parameters `awdflash.exe 240HV112.bin /py /sn /cp /sb` that prevents overwriting boot block - some sort of security measure I guess.
+Output should be valid and accepted by `AWDFLASH`. While flashing I used original parameters: `awdflash.exe 240HV112.bin /py /sn /cp /sb` that prevents overwriting boot block - some sort of security measure I guess.
 
 ## Findings
-- `_EN_CODE.BIN` contains all the options and descriptions visible in BIOS menu and more. There're some control codes like moving cursor, jumping to other string, etc. but nothing to enable / disable menu entries. The most important thing is its structure. There's main array of pointers to sub arrays that contain pointers to menu strings. To refer to a string you need two, byte sized indexes that are stored as a word.
+- `_EN_CODE.BIN` contains all the options and descriptions visible in BIOS menu and more. There're some control codes like moving cursor, jumping to other string, etc. but nothing to enable / disable main menu entries. You can however enable some selectable options which end with `01` instead of `00` as other strings. The most important thing is its structure. There's main array of pointers to sub arrays that contain pointers to menu strings. To refer to a string you need two, byte sized indexes that are stored as a word.
 
 - `awardext.rom` has the procedure that buids the menu. It's located at `0x4850`.
 ```
@@ -147,5 +146,31 @@ seg001:2239                 dw offset loc_F1FCA
 seg001:223B                 dw 0
 (...)
 ```
+How about some pointers to functions that handle control codes from `_EN_CODE.BIN`? Check out an array at `0x1314F`:
+```
+seg001:314F off_F314F       dw offset nullsub_1     ; pointers to procedures that create bios screen
+seg001:3151                 dw offset nullsub_1     ; n/a
+seg001:3153                 dw offset sub_F317B     ; 02h: create screen borders / window (+6)
+seg001:3155                 dw offset sub_F32BA     ; 03h: clear part or whole screen (+4) via int 10h
+seg001:3157                 dw offset sub_F32D0     ; 04h: print string / manage other codes (+5)
+seg001:3159                 dw offset sub_F3342     ; 05h: set cursor x/y (+2)
+seg001:315B                 dw offset sub_F3363     ; 06h: set highlight attribute
+seg001:315D                 dw offset sub_F3374     ; 07h: set reverse attribute
+seg001:315F                 dw offset sub_F337E     ; 08h: set normal attribute
+seg001:3161                 dw offset sub_F33BC     ; 09h: set blink attribute
+seg001:3163                 dw offset sub_F2FCB     ; 0Ah:
+seg001:3165                 dw offset sub_F33CC     ; 0Bh:
+seg001:3167                 dw offset sub_F33FE     ; 0Ch:
+seg001:3169                 dw offset sub_F2FE8     ; 0Dh:
+seg001:316B                 dw offset sub_F340A     ; 0Eh: add to cursor Y (+1)
+seg001:316D                 dw offset sub_F3410     ; 0Fh: subtract from cursor Y (+1)
+seg001:316F                 dw offset sub_F3416     ; 10h: call to [si] (+2)
+seg001:3171                 dw offset sub_F341E     ; 11h: ??? (+1)
+seg001:3173                 dw offset sub_F33C2     ; 12h: set warning attribute
+seg001:3175                 dw offset sub_F3404     ; 13h: subtract [si] from cursor X (+1)
+seg001:3177                 dw offset sub_F32F7     ; 14h: load si with [si]
+seg001:3179                 dw offset sub_F32FA     ; 15h: print string from main/sub indexes (+2)
+```
+Another huge block of pointers to different functions is located at `0x564B`. There's stuff to check CMOS checksum, set default time and many more I didn't bother to figure out.
 
-I'll describe how everything is connected in [MENU](MENU.md) document.
+Let's continue to [MENU](MENU.md) where I'll connect all the dots together.
