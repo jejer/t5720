@@ -1,0 +1,142 @@
+; 240hv112.BIN bios menu restoration patch
+; done by: tmk, https://gitlab.com/gitendo/t5720
+; Release Date m/d/y
+1EC71:w:3131
+1EC74:w:3131
+1EC79:w:3332
+; Version (hook)
+;11DE1:b:0F
+; Advanced Chipset Features
+10333:w:2048
+; PnP/PCI Configurations
+10365:w:3088
+; PC Health Status (remove)
+10386:b:08
+10397:w:6888
+; Frequency/Voltage Control
+103B0:w:0888
+; Virus Warning
+10631:w:014A
+; CPU Internal Cache
+1064A:w:0143
+; External Cache
+10663:w:0143
+; Boot Other Device
+106E0:w:0143
+; IDE HDD Block Mode
+10712:w:01F7
+; Gate A20 Option
+1072B:w:0143
+; Typematic Rate Setting
+10744:w:0143
+; Typematic Rate (Chars/Sec)
+1075D:w:0143
+; Typematic Delay (Msec)
+10776:w:0143
+; APIC Mode
+107A8:w:0143
+; MPS Version Control For OS
+107C1:w:0143
+; OS Select For DRAM > 64MB
+107DA:w:0143
+; HDD S.M.A.R.T. Capability
+107F3:w:0143
+; Video BIOS Shadow
+1080C:w:0143
+; Shutdown Temperature (move to group 3)
+10870:w:0143
+; Onboard FDC Controller (remove, move to group 24)
+10A58:b:08
+10A69:w:0158
+; Serial Port (move to group 24)
+10A82:w:0158
+; Parallel Port (move to group 24, #11)
+10A9B:w:0178
+; Parallel Port Mode (move to group 24, #12)
+10AB4:w:0198
+; ECP Mode Use DMA (move to group 24, #13)
+10ACD:w:01B8
+; Current CPU FAN1 Speed (move to group 13)
+;10AD5:b:08
+10AE6:w:014D
+; Current CPU FAN2 Speed (move to group 13)
+;10AEE:b:08
+10AFF:w:014D
+; ACPI function
+11453:w:0145
+; ACPI Suspend Type
+1146C:w:0145
+; Power Management
+11485:w:0145
+; Suspend Mode
+1149E:w:0145
+; Video Off Option
+11534:w:0145
+; Video Off Method
+1154D:w:0145
+; Switch Function
+11566:w:0145
+; MODEM Use IRQ (remove)
+1156E:b:08
+; Hot Key Function As
+11598:w:0145
+; HDD Off After
+115B1:w:0145
+; Power Button Override
+115CA:w:0145
+; PM Wake Up Events
+115FC:w:E945
+; SIS OnChip IDE Device (move from #10 to #8)
+11A0A:w:B947
+; SIS OnChip PCI Device (move from #10 to #8)
+11B36:w:B147
+; USB Controller (move to group 22)
+11B4F:w:0156
+; USB 2.0 Supports
+11B81:w:0156
+; USB Keyboard Support
+11B9A:w:0156
+; USB Mouse Support
+11BB3:w:0156
+; Integrated Audio (move to group 22)
+11BCC:w:0136
+; IDECH0 Access Interface (move from #11 to #22)
+11C17:w:0167
+; IDECH1 Access Interface (move from #11 to #22)
+11C30:w:0167
+; USB0   Access Interface (move from #11 to #22)
+11C49:w:0167
+; USB1   Access Interface (move from #11 to #22)
+11C62:w:0167
+; USB2   Access Interface (move from #11 to #22)
+11C7B:w:0167
+; USB2.0 Access Interface (move from #11 to #22)
+11C94:w:0167
+; Audio  Access Interface (move from #11 to #22)
+11CAD:w:0167
+; System Information (add description)
+11D89:w:0C05
+; Onboard Lan Boot ROM
+11EC8:w:0147
+; Network Controller (move to group 22)
+11EE1:w:0136
+; Parallel Mode (move to group 24, #12)
+11EFA:w:0198
+; Parallel Port EPP Type (move to group 24, #13)
+11F13:w:01B8
+; Hard Disk Boot Priority (remove)
+12110:b:08
+; IDE HDD Auto-Detection (move to group 14)
+12A73:w:002E
+; IDE Primary Slave
+12A8C:w:7942
+; IDE Primary Master
+12ABE:w:010E
+; Amount of flash memory (add padding, rename to Capacity move to group 14)
+12AC6:w:1A14
+12AC8:w:0312
+12AD7:w:012E
+; Access Mode
+12B6D:w:010E
+; Video
+12C4E:w:0162
